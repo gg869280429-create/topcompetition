@@ -1,5 +1,4 @@
 <template>
-  <span class="major-label"><img v-if="logo" :src="logo" alt="" class="major-logo" /><el-icon v-else aria-hidden="true" :data-major-icon="icon.name"><component :is="icon.component" /></el-icon><span>{{ name || placeholder }}</span></span>
 </template>
 
 <script setup>

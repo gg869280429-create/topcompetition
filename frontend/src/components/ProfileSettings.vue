@@ -35,7 +35,10 @@
         <el-form-item :label="editField?.label" prop="value">
           <el-input v-model="editModel.value" :maxlength="editField?.maxLength" :type="editField?.key === 'phone' ? 'tel' : 'text'" :placeholder="`请输入${editField?.label || ''}`" />
         </el-form-item>
-        <div class="dialog-actions"><el-button :disabled="saving" @click="editVisible = false">取消</el-button><el-button type="primary" native-type="submit" :loading="saving">保存</el-button></div>
+        <div class="dialog-actions">
+          <el-button :disabled="saving" @click="editVisible = false">取消</el-button>
+          <el-button type="primary" native-type="submit" :loading="saving">保存</el-button>
+        </div>
       </el-form>
     </el-dialog>
 
@@ -113,6 +116,7 @@ function clearEdit() {
 async function saveProfile() {
   if (saving.value || !await editForm.value.validate().catch(() => false)) return
   saving.value = true
+
   try {
     const data = { realName: profile.realName, phone: profile.phone || '', email: profile.email || '' }
     data[editField.value.key] = editModel.value.trim()

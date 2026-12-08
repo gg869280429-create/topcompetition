@@ -2,24 +2,27 @@
   <div>
    
       <el-empty v-if="!loading && list.length === 0" description="暂无竞赛信息" />
-      <el-row v-else :gutter="16">
+      <el-row v-else :gutter="16" class="comp-grid">
         <el-col v-for="c in list" :key="c.id" :xs="24" :sm="12" :md="8" :lg="6">
-          <el-card class="comp-card" shadow="hover">
+          <el-card class="comp-card" shadow="never">
             <div class="comp-title">{{ c.title }}</div>
             <div class="comp-tags">
-              <el-tag size="small" type="info"><MajorLabel :name="c.majorName" :major-id="c.majorId" :icon-code="c.majorIconCode" :logo-file-id="c.majorLogoFileId" /></el-tag>
-              <el-tag size="small">{{ COMPETITION_LEVEL[c.level] || c.level }}</el-tag>
-              <el-tag size="small" :type="c.competitionType === 'TEAM' ? 'primary' : 'success'">{{ COMPETITION_TYPE[c.competitionType] || c.competitionType }}</el-tag>
-              <el-tag size="small" :type="statusTagType(c.status)">{{ COMPETITION_STATUS[c.status] || c.status }}</el-tag>
+              <el-tag round type="info">{{c.majorName}}</el-tag>
+              <el-tag round>{{ COMPETITION_LEVEL[c.level] || c.level }}</el-tag>
+              <el-tag round :type="c.competitionType === 'TEAM' ? 'primary' : 'success'">{{ COMPETITION_TYPE[c.competitionType] || c.competitionType }}</el-tag>
             </div>
             <div class="comp-time">
-              {{ c.registrationStartTime || '-' }} ~ {{ c.registrationEndTime || '-' }}
+              <el-icon><Timer /></el-icon>{{ c.registrationStartTime || '-' }} ~ {{ c.registrationEndTime || '-' }}
             </div>
             <div class="comp-actions">
               <el-button size="small" @click="openDetail(c)">详情</el-button>
-              <el-button v-if="canManage(c)" size="small" :disabled="['ENDED','CANCELLED'].includes(c.status)" @click="router.push({path:'/competition',query:{edit:c.id,open:Date.now()}})">编辑</el-button>
-              <el-button v-if="canManage(c)" size="small" type="danger" :disabled="['ENDED','CANCELLED'].includes(c.status)" @click="cancelCompetition(c)">取消竞赛</el-button>
+              <el-button v-if="canManage(c)" size="small"  :disabled="['ENDED','CANCELLED'].includes(c.status)" @click="router.push({path:'/competition',query:{edit:c.id,open:Date.now()}})">编辑</el-button>
+              <el-button v-if="canManage(c)" size="small"  type="danger" :disabled="['ENDED','CANCELLED'].includes(c.status)" @click="cancelCompetition(c)">取消竞赛</el-button>
               <el-button v-if="isStudent && c.status === 'REGISTERING'" size="small" type="success" @click="goApply(c)">报名参赛</el-button>
+            </div>
+            <div :class="['comp-status',statusTagType(c.status)]">
+              <i></i>
+              {{ COMPETITION_STATUS[c.status] || c.status }}
             </div>
           </el-card>
         </el-col>
@@ -91,6 +94,7 @@ async function cancelCompetition(c) {
 function statusTagType(status) {
   if (status === 'REGISTERING') return 'success'
   if (status === 'IN_PROGRESS') return 'warning'
+  if (status === "ENDED") return 'danger'
   return 'info'
 }
 
@@ -119,10 +123,25 @@ function goApply(c) {
 onMounted(fetchList)
 </script>
 
-<style scoped>
+<style scoped lang='scss'>
+.comp-grid {
+  row-gap: var(--spacing-md);
+}
 
 .comp-card {
-  margin-bottom: var(--spacing-md);
+  margin-bottom: 0;
+  position: relative;
+  height: 100%;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-large);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.comp-card:hover {
+  border-color: var(--el-color-primary-light-7);
+  box-shadow: 0 8px 24px rgba(47, 107, 237, 0.12);
+  transform: translateY(-2px);
 }
 
 .comp-card :deep(.el-card__body) {
@@ -130,6 +149,7 @@ onMounted(fetchList)
   height: 100%;
   display: flex;
   flex-direction: column;
+  padding: 20px;
 }
 
 .comp-title,
@@ -187,6 +207,7 @@ onMounted(fetchList)
   display: flex;
   gap: var(--spacing-xs);
   flex-wrap: wrap;
+  justify-content: end;
 }
 
 .comp-actions :deep(.el-button + .el-button) {
@@ -204,5 +225,30 @@ onMounted(fetchList)
   font-size: var(--font-size-large);
   color: var(--color-text-primary);
 }
-
+.comp-status{
+  position: absolute;
+  right: 10px;
+  top:4px;
+  display: flex;
+  align-items: center;
+  &.info{
+    color:var(--el-color-info)
+  }
+  &.success{
+    color:var(--el-color-success)
+  }
+  &.warning{
+    color:var(--el-color-warning)
+  }
+  &.danger{
+    color: var(--el-color-danger)
+  }
+  i{
+    display: inline-block;
+    border-radius: 100%;
+    border: 3px solid;
+    margin-right: 4px;
+    border-color: inherit;
+  }
+}
 </style>

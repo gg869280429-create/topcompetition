@@ -3,276 +3,98 @@
     <div class="search-container">
       <el-input
         v-model="query.keyword"
-        placeholder="请输入姓名或用户名"
+        placeholder="搜索姓名或用户名"
         clearable
+        @clear="search"
+        @keyup.enter="search"
       />
       <el-button type="primary" @click="search">查询</el-button>
-      <el-button type="primary" @click="open()" icon="plus">新增教师</el-button>
+      <el-button type="primary" icon="plus" @click="open()">新增教师</el-button>
     </div>
-    <el-table v-loading="loading" :data="rows" border stripe>
-      <el-table-column
-        prop="realName"
-        label="姓名"
-        width="100"
-        align="center"
-      />
-      <el-table-column
-        prop="username"
-        label="登录账号"
-        width="120"
-        align="center"
-      />
-      <el-table-column
-        prop="majorName"
-        label="所属专业"
-        width="150"
-        align="center"
-      />
-      <el-table-column
-        prop="expertise"
-        label="擅长方向"
-        min-width="180"
-        show-overflow-tooltip
-      />
-      <el-table-column label="状态" align="center" width="90"
-        ><template #default="{ row }"
-          ><el-tag :type="row.status === 1 ? 'success' : 'info'">{{
-            row.status === 1 ? '启用' : '停用'
-          }}</el-tag></template
-        ></el-table-column
+
+
+    <el-row v-loading="loading" :gutter="16" class="teacher-grid">
+      <el-col
+        v-for="t in rows"
+        :key="t.id"
+        :xs="24"
+        :sm="12"
+        :md="6"
+        :lg="4"
       >
-      <el-table-column label="操作" width="140"
-        ><template #default="{ row }"
-          ><el-button link type="primary" @click="detail(row)">详情</el-button
-          ><el-button link type="primary" @click="open(row)"
-            >编辑</el-button
-          ></template
-        ></el-table-column
-      >
-    </el-table>
-    <el-pagination
-      v-model:current-page="query.current"
-      v-model:page-size="query.size"
-      :total="total"
-      layout="total, prev, pager, next"
-      @current-change="load"
+        <el-card shadow="never" class="teacher-card">
+          <div class="card-top">
+            <div class="avatar" :style="avatarStyle(t.id ?? t.username)">
+              {{ (t.realName || t.username || '?').slice(0, 1) }}
+            </div>
+            <div class="identity">
+              <div class="name-row">
+                <span class="name" :title="t.realName">{{
+                  t.realName || '未填写姓名'
+                }}</span>
+                <span :class="['status', t.status === 1 ? 'on' : 'off']">
+                  <i></i>{{ t.status === 1 ? '启用' : '停用' }}
+                </span>
+              </div>
+              <div class="account">{{ t.username }}</div>
+            </div>
+          </div>
+
+          <div class="tags">
+            <el-tag round size="small" :type="t.majorName ? 'primary' : 'info'">
+              {{ t.majorName || '专业未配置' }}
+            </el-tag>
+          </div>
+
+          <div class="expertise">
+            <div class="expertise-label">擅长方向</div>
+            <div class="expertise-text clamp" :title="t.expertise">
+              {{ t.expertise || '暂未填写' }}
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <el-button size="small" @click="detail(t)">详情</el-button>
+            <el-button size="small" type="primary" plain @click="open(t)"
+              >编辑</el-button
+            >
+          </div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-empty
+      v-if="!loading && !rows.length"
+      :description="query.keyword ? '未找到匹配的教师' : '暂无教师数据'"
     />
-    <el-dialog
-      v-model="visible"
-      :title="form.id ? '编辑教师' : '新增教师'"
-      width="min(95vw,850px)"
-      :close-on-click-modal="false"
-    >
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
-        <el-form-item label="登录账号" prop="username"
-          ><el-input v-model="form.username" maxlength="64"
-        /></el-form-item>
-        <el-form-item :label="form.id ? '重设密码' : '初始密码'" prop="password"
-          ><el-input
-            v-model="form.password"
-            type="password"
-            show-password
-            autocomplete="new-password"
-            :placeholder="form.id ? '留空保持原密码' : '至少8个字符'"
-        /></el-form-item>
-        <el-form-item label="姓名" prop="realName"
-          ><el-input v-model="form.realName" maxlength="64"
-        /></el-form-item>
-        <el-form-item label="所属专业" prop="majorId"
-          ><el-select v-model="form.majorId" style="width: 100%"
-            ><el-option
-              v-for="m in allowedMajors"
-              :key="m.id"
-              :label="m.name"
-              :value="m.id" /></el-select
-        ></el-form-item>
-        <el-form-item label="擅长方向"
-          ><el-input v-model="form.expertise" maxlength="255"
-        /></el-form-item>
-        <el-form-item label="教师简介"
-          ><el-input
-            v-model="form.biography"
-            type="textarea"
-            :rows="4"
-            maxlength="4000"
-            show-word-limit
-        /></el-form-item>
-        <el-form-item label="启用"
-          ><el-switch
-            v-model="form.status"
-            :active-value="1"
-            :inactive-value="0"
-        /></el-form-item>
-      </el-form>
-      <TeacherQuotaEditor
-        v-if="visible && form.id"
-        :key="form.id"
-        :teacher-id="form.id"
+
+      <el-pagination
+        v-model:current-page="query.current"
+        v-model:page-size="query.size"
+        :total="total"
+        :page-sizes="[12, 24, 48]"
+        layout="total, sizes, prev, pager, next, jumper"
+        @size-change="load"
+        @current-change="load"
       />
-      <el-alert
-        v-else
-        title="请先保存新教师，再在编辑中配置竞赛指导名额。"
-        type="info"
-        :closable="false"
-      />
-      <template #footer
-        ><el-button @click="visible = false">关闭</el-button
-        ><el-button type="primary" :loading="saving" @click="save"
-          >保存</el-button
-        ></template
-      >
-    </el-dialog>
-    <el-dialog
-      v-model="detailVisible"
-      :title="`教师详情 · ${
-        selectedTeacher.realName || selectedTeacher.username || ''
-      }`"
-      width="850px"
-    >
-      <el-descriptions :column="2" border>
-        <el-descriptions-item label="所属专业">{{
-          selectedTeacher.majorName || '未配置'
-        }}</el-descriptions-item>
-        <el-descriptions-item label="擅长方向">{{
-          selectedTeacher.expertise || '—'
-        }}</el-descriptions-item>
-        <el-descriptions-item label="简介" :span="2">{{
-          selectedTeacher.biography || '—'
-        }}</el-descriptions-item>
-      </el-descriptions>
-      <PaginatedList
-        :items="quotaDetails"
-        :reset-key="detailVisible + ':' + selectedTeacher.id"
-        v-slot="{ items }"
-      >
-        <el-table :data="items" style="margin-top: 20px">
-          <el-table-column
-            prop="competitionTitle"
-            label="竞赛"
-            min-width="160"
-          />
-          <el-table-column prop="quota" label="总名额" width="85" />
-          <el-table-column prop="assigned" label="占用" width="75" />
-          <el-table-column prop="remaining" label="剩余" width="75" />
-          <el-table-column label="增加总名额" min-width="220"
-            ><template #default="{ row }"
-              ><el-input-number
-                v-model="row.increase"
-                :min="1"
-                :max="10000"
-                size="small"
-                style="width: 110px"
-              /><el-button
-                link
-                type="primary"
-                :disabled="
-                  ['ENDED', 'CANCELLED'].includes(row.competitionStatus)
-                "
-                @click="increase(row)"
-                >增加</el-button
-              ></template
-            ></el-table-column
-          >
-        </el-table>
-      </PaginatedList>
-      <el-empty
-        v-if="!quotaDetails.length"
-        description="尚未配置竞赛指导名额"
-      />
-    </el-dialog>
+    <TeacherFormDialog ref="formDialogRef" :majors="majors" @saved="load" />
+    <TeacherDetailDialog ref="detailDialogRef" />
   </div>
 </template>
 
 <script setup>
-import PaginatedList from '@/components/PaginatedList.vue'
-import { ref, reactive, computed, onMounted, nextTick } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { teacherQuotaDetails, increaseTeacherQuota } from '@/api/guidance'
-import TeacherQuotaEditor from '@/components/TeacherQuotaEditor.vue'
-import PageHeader from '@/components/PageHeader.vue'
-import PageContainer from '@/components/PageContainer.vue'
-import {
-  pageTeacher,
-  listMajors,
-  createTeacher,
-  updateTeacher,
-} from '@/api/teacher'
-import { useUserStore } from '@/store/user'
-const user = useUserStore()
+import { ref, reactive, onMounted } from 'vue'
+import { pageTeacher, listMajors } from '@/api/teacher'
+import TeacherFormDialog from './components/TeacherFormDialog.vue'
+import TeacherDetailDialog from './components/TeacherDetailDialog.vue'
+import { avatarStyle } from '@/utils/avatar'
 const rows = ref([]),
   total = ref(0),
   loading = ref(false),
-  saving = ref(false),
-  visible = ref(false),
   majors = ref([]),
-  formRef = ref()
-const query = reactive({ keyword: '', current: 1, size: 10 })
-const empty = () => ({
-  id: null,
-  username: '',
-  password: '',
-  realName: '',
-  majorId: null,
-  expertise: '',
-  biography: '',
-  status: 1,
-})
-const form = reactive(empty())
-const detailVisible = ref(false),
-  selectedTeacher = ref({}),
-  quotaDetails = ref([])
-async function detail(row) {
-  const res = await teacherQuotaDetails(row.id)
-  selectedTeacher.value = row
-  quotaDetails.value = res.data.map((q) => ({ ...q, increase: 1 }))
-  detailVisible.value = true
-}
-async function increase(row) {
-  try {
-    await ElMessageBox.confirm(
-      `确认给该竞赛增加 ${row.increase} 个指导总名额？`,
-      '增加名额',
-      { type: 'warning' }
-    )
-  } catch (e) {
-    if (e === 'cancel' || e === 'close') return
-    throw e
-  }
-  await increaseTeacherQuota(
-    selectedTeacher.value.id,
-    row.competitionId,
-    row.increase
-  )
-  ElMessage.success('总名额已增加')
-  await detail(selectedTeacher.value)
-}
-const allowedMajors = computed(() =>
-  majors.value.filter(
-    (m) => user.role !== 'MAJOR_ADMIN' || m.id === user.userInfo?.majorId
-  )
-)
-const rules = {
-  username: [
-    { required: true, message: '请输入登录账号', trigger: 'blur' },
-    {
-      pattern: /^[a-zA-Z0-9_]+$/,
-      message: '仅支持字母、数字和下划线',
-      trigger: 'blur',
-    },
-  ],
-  realName: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
-  majorId: [{ required: true, message: '请选择专业', trigger: 'change' }],
-  password: [
-    {
-      validator: (_, value, done) => {
-        if ((!form.id && !value) || (value && value.length < 8))
-          done(new Error('密码至少8个字符'))
-        else done()
-      },
-      trigger: 'blur',
-    },
-  ],
-}
+  formDialogRef = ref(),
+  detailDialogRef = ref()
+const query = reactive({ keyword: '', current: 1, size: 12 })
 async function load() {
   loading.value = true
   try {
@@ -287,31 +109,165 @@ function search() {
   query.current = 1
   load()
 }
-async function open(row) {
-  Object.assign(form, empty(), row || {}, { password: '' })
-  if (!row && user.role === 'MAJOR_ADMIN') form.majorId = user.userInfo?.majorId
-  visible.value = true
-  await nextTick()
-  formRef.value?.clearValidate()
+function open(row) {
+  formDialogRef.value?.open(row)
 }
-async function save() {
-  if (!(await formRef.value.validate().catch(() => false))) return
-  saving.value = true
-  try {
-    const payload = { ...form }
-    if (!payload.password) delete payload.password
-    if (form.id) await updateTeacher(form.id, payload)
-    else await createTeacher(payload)
-    ElMessage.success('保存成功')
-    visible.value = false
-    await load()
-  } finally {
-    saving.value = false
-  }
+function detail(row) {
+  detailDialogRef.value?.detail(row)
 }
+
 onMounted(async () => {
   const res = await listMajors()
   majors.value = res.data
   await load()
 })
 </script>
+
+<style scoped>
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  flex-wrap: wrap;
+  margin-bottom: var(--spacing-md);
+}
+.search-input {
+  width: 260px;
+}
+.spacer {
+  flex: 1;
+}
+.summary {
+  margin-bottom: var(--spacing-sm);
+  font-size: var(--font-size-small);
+  color: var(--color-text-placeholder);
+}
+.teacher-grid {
+  min-height: 160px;
+  row-gap: var(--spacing-md);
+}
+.teacher-card {
+  height: 100%;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-large);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+.teacher-card:hover {
+  border-color: var(--el-color-primary-light-7);
+  box-shadow: 0 8px 24px rgba(47, 107, 237, 0.12);
+  transform: translateY(-2px);
+}
+.teacher-card :deep(.el-card__body) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px;
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.avatar {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 1px;
+}
+.identity {
+  flex: 1;
+  min-width: 0;
+}
+.name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  min-width: 0;
+}
+.name {
+  font-size: var(--font-size-large);
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-small);
+}
+.status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+.status.on {
+  color: var(--color-success);
+}
+.status.off {
+  color: var(--color-text-placeholder);
+}
+.account {
+  margin-top: 2px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-placeholder);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+  margin-top: 14px;
+}
+.tags :deep(.el-tag) {
+  max-width: 100%;
+}
+.tags :deep(.el-tag__content) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.expertise {
+  flex: 1;
+  margin-top: 10px;
+}
+.expertise-label {
+  font-size: var(--font-size-small);
+  color: var(--color-text-placeholder);
+  margin-bottom: 2px;
+}
+.expertise-text {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  min-height: 3.2em;
+}
+.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  padding-top: 12px;
+  border-top: 1px dashed var(--color-border-light);
+}
+</style>

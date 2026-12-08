@@ -4,129 +4,85 @@
     <PageHeader :title="isAdmin ? '新闻管理' : '新闻资讯'">
       <template #actions>
         <el-button v-if="isAdmin" type="primary" @click="openCreate">
-          <el-icon><Plus /></el-icon>新增新闻
+          <el-icon>
+            <Plus />
+          </el-icon>新增新闻
         </el-button>
       </template>
     </PageHeader>
 
-    <el-tabs v-model="panel" @tab-change="changePanel"><el-tab-pane label="新闻管理" name="news"/><el-tab-pane label="轮播图管理" name="carousel"/></el-tabs>
-    <PageContainer>
-      <el-form :inline="true" :model="query" class="search-form" @submit.prevent>
-        <el-form-item v-if="panel==='news'" label="分类">
-          <el-select v-model="query.category" placeholder="全部" clearable style="width: 130px">
+    <el-tabs v-model="panel" @tab-change="changePanel">
+      <el-tab-pane label="新闻管理" name="news" />
+      <el-tab-pane label="轮播图管理" name="carousel" />
+    </el-tabs>
+      <div class="search-container">
+          <el-select v-if="panel === 'news'" v-model="query.category" placeholder="选择分类" clearable style="width: 130px">
             <el-option v-for="(label, value) in CONTENT_CATEGORY" :key="value" :label="label" :value="value" />
           </el-select>
-        </el-form-item>
-        <el-form-item v-if="isAdmin" label="状态">
-          <el-select v-model="query.status" placeholder="全部" clearable style="width: 130px">
+          <el-select v-if="isAdmin" v-model="query.status" placeholder="选择状态" clearable style="width: 130px">
             <el-option v-for="(label, value) in CONTENT_STATUS" :key="value" :label="label" :value="value" />
           </el-select>
-        </el-form-item>
-        <el-form-item label="关键词">
-          <el-input v-model="query.keyword" placeholder="标题关键词" clearable style="width: 180px" @keyup.enter="handleSearch" />
-        </el-form-item>
-        <el-form-item>
+          <el-input v-model="query.keyword" placeholder="请输入标题关键词" clearable style="width: 180px"
+            @keyup.enter="handleSearch" />
           <el-button type="primary" @click="handleSearch">查询</el-button>
           <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-
-      <el-table v-if="panel==='news'" v-loading="loading" :data="list" border stripe>
-        <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
-        <el-table-column label="分类" width="90">
-          <template #default="{ row }">
-            <el-tag :type="categoryTagType(row.category)">{{ CONTENT_CATEGORY[row.category] || row.category }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'PUBLISHED' ? 'success' : 'info'">{{ CONTENT_STATUS[row.status] || row.status }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="authorName" label="作者" width="110" show-overflow-tooltip />
-        <el-table-column prop="viewCount" label="浏览" width="80" />
-        <el-table-column prop="publishTime" label="发布时间" width="170" />
-        <el-table-column label="计划发布 / 下线" min-width="190"><template #default="{row}"><div>{{row.publishStartTime || '立即发布'}}</div><div>{{row.publishEndTime || '长期有效'}}</div></template></el-table-column>
-        <el-table-column label="操作" :width="isAdmin ? 220 : 80" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-            <template v-if="isAdmin">
-              <el-button v-if="row.status === 'DRAFT' || row.category === 'NEWS'" link type="primary" @click="openEdit(row)">编辑</el-button>
-              <el-button v-if="row.status === 'DRAFT'" link type="success" @click="changeStatus(row, 'PUBLISHED')">发布</el-button>
-              <el-button v-else link type="warning" @click="changeStatus(row, 'DRAFT')">下线</el-button>
-              <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
-            </template>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-table v-else v-loading="loading" :data="list" border stripe>
-       <el-table-column label="首页图片" width="160"><template #default="{row}"><el-image v-if="coverUrls[row.id]" :src="coverUrls[row.id]" fit="contain" style="width:132px;height:66px"/><span v-else>未设置封面</span></template></el-table-column>
-       <el-table-column prop="title" label="新闻" min-width="200"/>
-       <el-table-column label="发布状态" width="100"><template #default="{row}">{{CONTENT_STATUS[row.status] || row.status}}</template></el-table-column>
-       <el-table-column label="轮播" width="100"><template #default="{row}"><el-tag :type="row.carouselEnabled ? 'success':'info'">{{row.carouselEnabled?'开启':'关闭'}}</el-tag></template></el-table-column>
-       <el-table-column prop="sortOrder" label="排序" width="80"/>
-       <el-table-column label="轮播开始 / 结束" min-width="190"><template #default="{row}"><div>{{row.carouselStartTime || '不限制开始'}}</div><div>{{row.carouselEndTime || '不限制结束'}}</div></template></el-table-column>
-       <el-table-column label="操作" width="100"><template #default="{row}"><el-button link type="primary" @click="openEdit(row)">轮播设置</el-button></template></el-table-column>
-      </el-table>
-      <p v-if="panel==='carousel'" class="schedule-hint">仅已发布、处于新闻及轮播展示时段内的新闻会在首页轮播。排序数值越小越靠前。</p>
-      <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="query.current"
-          v-model:page-size="query.size"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchList"
-          @current-change="fetchList"
-        />
       </div>
-    </PageContainer>
 
+      <ContentNewsTable v-if="panel === 'news'" :list="list" :loading="loading" :is-admin="isAdmin" @view="openDetail"
+        @edit="openEdit" @status="changeStatus" @delete="handleDelete" />
+      <ContentCarouselTable v-else :list="list" :loading="loading" :cover-urls="coverUrls" @edit="openEdit" />
+      <el-pagination v-model:current-page="query.current" v-model:page-size="query.size" :total="total"
+        :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next, jumper" @size-change="fetchList"
+        @current-change="fetchList" />
+      
     <NewsEditorDialog v-model="dialogVisible" :initial-value="editorInitial" @saved="fetchList" />
 
     <!-- 详情弹窗 -->
-    <el-dialog v-model="detailVisible" :title="detail.title" width="640px">
-      <div class="detail-meta">
-        <el-tag :type="categoryTagType(detail.category)" size="small">{{ CONTENT_CATEGORY[detail.category] || detail.category }}</el-tag>
-        <span class="meta-text">作者：{{ detail.authorName || '-' }}</span>
-        <span class="meta-text">发布时间：{{ detail.publishTime || '-' }}</span>
-        <span class="meta-text">浏览：{{ detail.viewCount || 0 }}</span>
-      </div>
-      <el-divider />
-      <img v-if="detailCover" :src="detailCover" alt="新闻封面" class="news-cover" />
-      <p v-if="safeOfficialUrl(detail.officialUrl)"><a :href="detail.officialUrl" target="_blank" rel="noopener noreferrer">比赛官网 ↗</a></p>
-      <el-alert v-else-if="detail.category === 'NEWS'" title="历史新闻尚未补录官网地址" type="info" :closable="false" />
-      <div class="detail-content">{{ detail.content || '（暂无正文）' }}</div>
-    </el-dialog>
+    <ContentDetailDialog v-model="detailVisible" :detail="detail" :cover="detailCover" />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted }  from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PageHeader from '@/components/PageHeader.vue'
-import PageContainer from '@/components/PageContainer.vue'
 import CompetitionPreview from '@/components/CompetitionPreview.vue'
 import NewsEditorDialog from '@/components/NewsEditorDialog.vue'
+import ContentNewsTable from './components/ContentNewsTable.vue'
+import ContentCarouselTable from './components/ContentCarouselTable.vue'
+import ContentDetailDialog from './components/ContentDetailDialog.vue'
 import { useUserStore } from '@/store/user'
 import {
   pageContent,
   getContent,
   deleteContent,
-  getContentCover, updateContentStatus
+  getContentCover,
+  updateContentStatus,
 } from '@/api/content'
 import { CONTENT_CATEGORY, CONTENT_STATUS } from '@/constants/dict'
+import { safeOfficialUrl } from './safeUrl'
 
 const userStore = useUserStore()
-const isAdmin = computed(() => userStore.role === 'ADMIN' || userStore.role === 'MAJOR_ADMIN')
+const isAdmin = computed(
+  () => userStore.role === 'ADMIN' || userStore.role === 'MAJOR_ADMIN'
+)
 
-const panel=ref('news')
-function changePanel(){query.category=panel.value==='carousel'?'NEWS':'';query.current=1;fetchList()}
+const panel = ref('news')
+function changePanel() {
+  query.category = panel.value === 'carousel' ? 'NEWS' : ''
+  query.current = 1
+  fetchList()
+}
 const loading = ref(false)
 const list = ref([])
 const total = ref(0)
-const query = reactive({ current: 1, size: 10, category: '', status: '', keyword: '' })
+const query = reactive({
+  current: 1,
+  size: 10,
+  category: '',
+  status: '',
+  keyword: '',
+})
 
 const dialogVisible = ref(false)
 const detailVisible = ref(false)
@@ -135,12 +91,9 @@ const detail = ref({})
 const detailCover = ref('')
 const coverUrls = ref({})
 let listVersion = 0
-function releaseListCovers() { Object.values(coverUrls.value).forEach(url => URL.revokeObjectURL(url)); coverUrls.value = {} }
-
-function categoryTagType(category) {
-  if (category === 'NOTICE') return 'warning'
-  if (category === 'ANNOUNCEMENT') return 'danger'
-  return 'primary'
+function releaseListCovers() {
+  Object.values(coverUrls.value).forEach((url) => URL.revokeObjectURL(url))
+  coverUrls.value = {}
 }
 
 async function fetchList() {
@@ -153,12 +106,23 @@ async function fetchList() {
     total.value = res.data.total
     releaseListCovers()
     if (panel.value === 'carousel') {
-      const entries = await Promise.all(list.value.filter(row => row.coverFileId).map(async row => {
-        try { return [row.id, URL.createObjectURL(await getContentCover(row.id))] } catch { return null }
-      }))
+      const entries = await Promise.all(
+        list.value
+          .filter((row) => row.coverFileId)
+          .map(async (row) => {
+            try {
+              return [
+                row.id,
+                URL.createObjectURL(await getContentCover(row.id)),
+              ]
+            } catch {
+              return null
+            }
+          })
+      )
       const covers = Object.fromEntries(entries.filter(Boolean))
       if (version === listVersion) coverUrls.value = covers
-      else Object.values(covers).forEach(url => URL.revokeObjectURL(url))
+      else Object.values(covers).forEach((url) => URL.revokeObjectURL(url))
     }
   } finally {
     if (version === listVersion) loading.value = false
@@ -172,7 +136,7 @@ function handleSearch() {
 
 function handleReset() {
   query.current = 1
-  query.category = panel.value==='carousel'?'NEWS':''
+  query.category = panel.value === 'carousel' ? 'NEWS' : ''
   query.status = ''
   query.keyword = ''
   fetchList()
@@ -192,72 +156,58 @@ async function openDetail(row) {
   const res = await getContent(row.id)
   detail.value = res.data
   detailVisible.value = true
-  if(detailCover.value) URL.revokeObjectURL(detailCover.value)
-  detailCover.value = detail.value.coverFileId ? URL.createObjectURL(await getContentCover(detail.value.id)) : ''
+  if (detailCover.value) URL.revokeObjectURL(detailCover.value)
+  detailCover.value = detail.value.coverFileId
+    ? URL.createObjectURL(await getContentCover(detail.value.id))
+    : ''
   fetchList()
 }
 
 function handleDelete(row) {
-  ElMessageBox.confirm(`确定删除内容「${row.title}」吗？`, '提示', { type: 'warning' })
+  ElMessageBox.confirm(`确定删除内容「${row.title}」吗？`, '提示', {
+    type: 'warning',
+  })
     .then(async () => {
       await deleteContent(row.id)
       ElMessage.success('删除成功')
       fetchList()
     })
-    .catch(() => {})
+    .catch(() => { })
 }
 
 function changeStatus(row, status) {
-  if (status === 'PUBLISHED' && row.category === 'NEWS' && !safeOfficialUrl(row.officialUrl)) { ElMessage.warning('请先编辑补录有效的比赛官网地址'); return }
+  if (
+    status === 'PUBLISHED' &&
+    row.category === 'NEWS' &&
+    !safeOfficialUrl(row.officialUrl)
+  ) {
+    ElMessage.warning('请先编辑补录有效的比赛官网地址')
+    return
+  }
   const action = status === 'PUBLISHED' ? '发布' : '下线'
-  ElMessageBox.confirm(`确定${action}内容「${row.title}」吗？`, '提示', { type: 'warning' })
+  ElMessageBox.confirm(`确定${action}内容「${row.title}」吗？`, '提示', {
+    type: 'warning',
+  })
     .then(async () => {
       await updateContentStatus(row.id, status)
-      ElMessage.success(status==='PUBLISHED' && row.publishStartTime && new Date(row.publishStartTime.replace(' ','T'))>new Date() ? '已设置定时发布' : `${action}成功`)
+      ElMessage.success(
+        status === 'PUBLISHED' &&
+          row.publishStartTime &&
+          new Date(row.publishStartTime.replace(' ', 'T')) > new Date()
+          ? '已设置定时发布'
+          : `${action}成功`
+      )
       fetchList()
     })
-    .catch(() => {})
+    .catch(() => { })
 }
 
-function safeOfficialUrl(value) {
-  try { const url=new URL(value); return ['http:','https:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password } catch { return false }
-}
-onUnmounted(() => { listVersion++; releaseListCovers(); if(detailCover.value)URL.revokeObjectURL(detailCover.value) })
-onMounted(() => { if (isAdmin.value) fetchList() })
+onUnmounted(() => {
+  listVersion++
+  releaseListCovers()
+  if (detailCover.value) URL.revokeObjectURL(detailCover.value)
+})
+onMounted(() => {
+  if (isAdmin.value) fetchList()
+})
 </script>
-
-<style scoped>
-.schedule-hint { font-size:13px;color:var(--el-text-color-secondary); }
-.news-cover { display:block; max-width:100%; max-height:320px; object-fit:contain; margin:0 auto 16px; }
-.search-form {
-  margin-bottom: var(--spacing-sm);
-}
-
-.search-form :deep(.el-form-item) {
-  margin-bottom: var(--spacing-md);
-}
-
-.pagination-wrapper {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--spacing-md);
-}
-
-.detail-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  flex-wrap: wrap;
-}
-
-.meta-text {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-}
-
-.detail-content {
-  white-space: pre-wrap;
-  line-height: 1.8;
-  color: var(--color-text);
-}
-</style>

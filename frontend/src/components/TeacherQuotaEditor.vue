@@ -13,7 +13,9 @@
  <el-form inline class="quota-add" @submit.prevent="add">
   <el-form-item label="新增竞赛"><el-select v-model="addition.competitionId" filterable remote :remote-method="searchCompetitions" @visible-change="v=>v && searchCompetitions('')" placeholder="搜索竞赛" style="width:220px"><el-option v-for="c in competitions" :key="c.id" :value="c.id" :label="c.title" /></el-select></el-form-item>
   <el-form-item label="总名额"><el-input-number v-model="addition.quota" :min="0" :max="10000" controls-position="right" style="width:125px" /></el-form-item>
-  <el-button :loading="saving" :disabled="!addition.competitionId" @click="add">添加名额</el-button>
+  <el-form-item>
+    <el-button :loading="saving" :disabled="!addition.competitionId" @click="add">添加名额</el-button>
+  </el-form-item>
  </el-form>
  </section>
 </template>
